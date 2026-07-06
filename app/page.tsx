@@ -1,12 +1,10 @@
 "use client";
 
 import { useState } from "react";
-import { Flower, Zap, Palette, Sun, Moon, Volume2, VolumeX, User } from "lucide-react";
-import { useTheme } from "./components/ThemeProvider";
+import { Flower, Zap, Palette, TriangleRight, Volume2, VolumeX, User } from "lucide-react";
 import { useLanguage } from "./components/LanguageProvider";
 
 export default function Home() {
-  const { theme, toggleTheme } = useTheme();
   const { t, language } = useLanguage();
   const [sound, setSound] = useState(true);
 
@@ -35,12 +33,21 @@ export default function Home() {
       tag: t.home.cards.color.tag,
       color: "color",
     },
+    {
+      id: "angle",
+      icon: TriangleRight,
+      title: t.home.cards.angle.title,
+      description: t.home.cards.angle.description,
+      tag: t.home.cards.angle.tag,
+      color: "angle",
+    },
   ];
 
   const navLinks = [
     { label: t.nav.flowers, href: "/game/flowers" },
     { label: t.nav.f1, href: "/game/f1" },
     { label: t.nav.color, href: "/game/color" },
+    { label: t.nav.angle, href: "/game/angle" },
   ];
 
   return (
@@ -64,14 +71,6 @@ export default function Home() {
             aria-label={sound ? t.actions.soundOff : t.actions.soundOn}
           >
             {sound ? <Volume2 size={18} /> : <VolumeX size={18} />}
-          </button>
-          <button
-            onClick={toggleTheme}
-            className="icon-btn"
-            style={styles.iconButton}
-            aria-label={theme === "light" ? t.actions.darkTheme : t.actions.lightTheme}
-          >
-            {theme === "light" ? <Moon size={18} /> : <Sun size={18} />}
           </button>
           <a href="/profile" className="icon-btn" style={styles.iconButton} aria-label={t.actions.profile}>
             <User size={18} />
@@ -131,6 +130,7 @@ export default function Home() {
 }
 
 const styles: Record<string, React.CSSProperties> = {
+
   brand: {
     fontFamily: "var(--font-heading)",
     fontWeight: 600,
@@ -153,10 +153,50 @@ const styles: Record<string, React.CSSProperties> = {
     alignItems: "center",
     justifyContent: "center",
   },
+
+  /* hero */
   hero: {
     textAlign: "center",
-    marginBottom: "var(--space-12)",
+    marginBottom: 48,
+    display: "flex",
+    flexDirection: "column",
+    alignItems: "center",
+    gap: 12,
   },
+  heroLabel: {
+    display: "inline-flex",
+    alignItems: "center",
+    gap: 8,
+    fontFamily: "var(--font-body)",
+    fontWeight: 500,
+    fontSize: 12,
+    color: "var(--text-tertiary)",
+    background: "var(--bg-surface)",
+    border: "1px solid var(--border-subtle)",
+    padding: "6px 12px",
+    borderRadius: 999,
+    letterSpacing: "0.04em",
+    textTransform: "uppercase",
+  },
+  heroTitle: {
+    fontFamily: "var(--font-display)",
+    fontWeight: 600,
+    fontSize: "clamp(40px, 6vw, 64px)",
+    color: "var(--text-primary)",
+    letterSpacing: "-0.03em",
+    lineHeight: 1.05,
+    margin: 0,
+    maxWidth: 720,
+  },
+  heroSubtitle: {
+    fontFamily: "var(--font-body)",
+    fontSize: 16,
+    color: "var(--text-secondary)",
+    lineHeight: 1.55,
+    margin: 0,
+    maxWidth: 560,
+  },
+
   card: {
     background: "var(--bg-surface)",
     border: "1.5px solid var(--border-subtle)",

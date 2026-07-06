@@ -8,6 +8,7 @@ interface ProfileData {
     flowers: number;
     f1: number;
     color: number;
+    angle: number;
   };
   lastRuns: {
     game: string;
@@ -18,7 +19,7 @@ interface ProfileData {
 
 const defaultProfile: ProfileData = {
   nickname: "Игрок",
-  bestScores: { flowers: 0, f1: 0, color: 0 },
+  bestScores: { flowers: 0, f1: 0, color: 0, angle: 0 },
   lastRuns: [],
 };
 
@@ -32,11 +33,12 @@ export function useProfile() {
     }
   }, []);
 
-  const saveScore = useCallback((game: "flowers" | "f1" | "color", score: number) => {
+  const saveScore = useCallback((game: "flowers" | "f1" | "color" | "angle", score: number) => {
     const gameNames = {
       flowers: "Цветочки",
       f1: "Светофор F1",
       color: "Цвет",
+      angle: "Угол",
     };
 
     const newBest = Math.max(profile.bestScores[game], score);
