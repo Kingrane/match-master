@@ -10,6 +10,7 @@ interface ProfileData {
     flowers: number;
     f1: number;
     color: number;
+    angle: number;
   };
   lastRuns: {
     game: string;
@@ -22,7 +23,7 @@ export default function Profile() {
   const { t, language } = useLanguage();
   const [data, setData] = useState<ProfileData>({
     nickname: language === "ru" ? "Игрок" : "Player",
-    bestScores: { flowers: 0, f1: 0, color: 0 },
+    bestScores: { flowers: 0, f1: 0, color: 0, angle: 0 },
     lastRuns: [],
   });
   const [editing, setEditing] = useState(false);
@@ -47,7 +48,7 @@ export default function Profile() {
     window.location.href = "/";
   };
 
-  const totalBest = data.bestScores.flowers + data.bestScores.f1 + data.bestScores.color;
+  const totalBest = data.bestScores.flowers + data.bestScores.f1 + data.bestScores.color + data.bestScores.angle;
 
   return (
     <div style={styles.container}>
@@ -108,6 +109,10 @@ export default function Profile() {
             <div style={styles.statCard}>
               <span style={styles.statLabel}>{t.nav.color}</span>
               <span style={styles.statValue}>{data.bestScores.color}</span>
+            </div>
+            <div style={styles.statCard}>
+              <span style={styles.statLabel}>{t.nav.angle}</span>
+              <span style={styles.statValue}>{data.bestScores.angle}</span>
             </div>
             <div style={{ ...styles.statCard, background: "var(--accent-color-bg)" }}>
               <span style={{ ...styles.statLabel, color: "var(--accent-color)" }}>{language === "ru" ? "Всего" : "Total"}</span>

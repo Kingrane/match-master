@@ -1,163 +1,168 @@
 "use client";
 
 import { useState, useEffect, useRef } from "react";
-import { Palette, ArrowLeft } from "lucide-react";
+import { Palette, ArrowLeft, Sparkles, Eye, Sliders as SlidersIcon, Check } from "lucide-react";
 import { useProfile } from "../../components/useProfile";
 import { useLanguage } from "../../components/LanguageProvider";
+
+type Phase = "intro" | "countdown" | "show" | "guess" | "result";
+
+const MAX_ROUNDS = 5;
+const SHOW_DURATION_MS = 5000;
+
+const clamp = (v: number, min: number, max: number) => Math.min(max, Math.max(min, v));
+
+const rgbToHex = (r: number, g: number, b: number) =>
+  "#" + [r, g, b].map(x => clamp(Math.round(x), 0, 255).toString(16).padStart(2, "0")).join("");
+
+const colorDistance = (
+  a: { r: number; g: number; b: number },
+  b: { r: number; g: number; b: number }
+) => {
+  const dr = a.r - b.r;
+  const dg = a.g - b.g;
+  const db = a.b - b.b;
+  return Math.sqrt(dr * dr + dg * dg + db * db);
+};
+
+const TRACK_GRADIENT = (active: string) =>
+  `linear-gradient(to right, ${active}, var(--track-end))`;
 
 export default function ColorGame() {
   const { saveScore } = useProfile();
   const { t, language } = useLanguage();
-  const [gameState, setGameState] = useState<"intro" | "countdown" | "show" | "guess" | "result">("intro");
+
+  const [phase, setPhase] = useState<Phase>("intro");
   const [count, setCount] = useState(3);
   const [round, setRound] = useState(1);
   const [score, setScore] = useState(0);
   const [totalScore, setTotalScore] = useState(0);
-  const [targetColor, setTargetColor] = useState({ r: 0, g: 0, b: 0 });
-  const [userColor, setUserColor] = useState({ r: 127, g: 127, b: 127 });
-  const [showTime, setShowTime] = useState(0);
-  const timerRef = useRef<NodeJS.Timeout | null>(null);
+  const [target, setTarget] = useState({ r: 128, g: 128, b: 128 });
+  const [user, setUser] = useState({ r: 128, g: 128, b: 128 });
+  const [showTime, setShowTime] = useState(SHOW_DURATION_MS);
+  const timerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const intervalRef = useRef<ReturnType<typeof setInterval> | null>(null);
 
-  const maxRounds = 5;
+  const goToMain = () => { window.location.href = "/"; };
 
-  const goToMain = () => {
-    window.location.href = "/";
+  const clearTimers = () => {
+    if (timerRef.current) clearTimeout(timerRef.current);
+    if (intervalRef.current) clearInterval(intervalRef.current);
+    timerRef.current = null;
+    intervalRef.current = null;
   };
 
   const generateColor = () => {
-    const r = Math.floor(Math.random() * 256);
-    const g = Math.floor(Math.random() * 256);
-    const b = Math.floor(Math.random() * 256);
-    setTargetColor({ r, g, b });
+    setTarget({
+      r: Math.floor(Math.random() * 256),
+      g: Math.floor(Math.random() * 256),
+      b: Math.floor(Math.random() * 256),
+    });
   };
 
+  // countdown -> show
   useEffect(() => {
-    if (gameState === "countdown") {
-      if (count > 0) {
-        timerRef.current = setTimeout(() => setCount(count - 1), 1000);
-      } else {
-        generateColor();
-        setGameState("show");
-      }
+    if (phase !== "countdown") return;
+    if (count > 0) {
+      timerRef.current = setTimeout(() => setCount(c => c - 1), 900);
+    } else {
+      clearTimers();
+      generateColor();
+      setShowTime(SHOW_DURATION_MS);
+      setPhase("show");
     }
-    return () => {
-      if (timerRef.current) clearTimeout(timerRef.current);
-    };
-  }, [gameState, count]);
+    return clearTimers;
+  }, [phase, count]);
 
+  // show -> guess
   useEffect(() => {
-    if (gameState === "show") {
-      const startTime = Date.now();
-      const interval = setInterval(() => {
-        setShowTime(Math.max(0, 5000 - (Date.now() - startTime)));
-      }, 50);
-      
-      timerRef.current = setTimeout(() => {
-        clearInterval(interval);
-        setShowTime(0);
-        setGameState("guess");
-      }, 5000);
-      
-      return () => {
-        clearInterval(interval);
-        if (timerRef.current) clearTimeout(timerRef.current);
-      };
-    }
-  }, [gameState]);
+    if (phase !== "show") return;
+    const start = Date.now();
+    intervalRef.current = setInterval(() => {
+      const left = SHOW_DURATION_MS - (Date.now() - start);
+      setShowTime(Math.max(0, left));
+    }, 50);
+    timerRef.current = setTimeout(() => {
+      clearTimers();
+      setShowTime(0);
+      setPhase("guess");
+    }, SHOW_DURATION_MS);
+    return clearTimers;
+  }, [phase]);
 
   const startGame = () => {
+    clearTimers();
     setRound(1);
     setScore(0);
     setTotalScore(0);
-    setUserColor({ r: 127, g: 127, b: 127 });
+    setUser({ r: 128, g: 128, b: 128 });
     setCount(3);
-    setShowTime(0);
-    setGameState("countdown");
-  };
-
-  const calculateDistance = () => {
-    const dr = targetColor.r - userColor.r;
-    const dg = targetColor.g - userColor.g;
-    const db = targetColor.b - userColor.b;
-    const distance = Math.sqrt(dr * dr + dg * dg + db * db);
-    const maxDistance = Math.sqrt(255 * 255 * 3);
-    return distance / maxDistance;
+    setShowTime(SHOW_DURATION_MS);
+    setPhase("countdown");
   };
 
   const submitGuess = () => {
-    const distance = calculateDistance();
-    const roundScore = Math.max(0, Math.round((1 - distance) * 100));
+    const dist = colorDistance(target, user);
+    const maxDist = Math.sqrt(3 * 255 * 255);
+    const accuracy = 1 - dist / maxDist; // 0..1
+    const roundScore = Math.round(clamp(accuracy, 0, 1) * 100);
     setScore(roundScore);
     setTotalScore(s => s + roundScore);
-    setGameState("result");
+    setPhase("result");
   };
 
   const nextRound = () => {
-    if (round >= maxRounds) {
+    if (round >= MAX_ROUNDS) {
       saveScore("color", totalScore);
       window.location.href = "/";
       return;
     }
     setRound(r => r + 1);
-    setUserColor({ r: 127, g: 127, b: 127 });
+    setUser({ r: 128, g: 128, b: 128 });
     setCount(3);
-    setShowTime(0);
-    setGameState("countdown");
+    setShowTime(SHOW_DURATION_MS);
+    setPhase("countdown");
   };
 
-  const rgbToHex = (r: number, g: number, b: number) => {
-    return "#" + [r, g, b].map(x => x.toString(16).padStart(2, "0")).join("");
-  };
+  // derived
+  const accuracy = 1 - colorDistance(target, user) / Math.sqrt(3 * 255 * 255);
+  const accuracyLabel = language === "ru" ? "точность" : "accuracy";
+  const ptsLabel = language === "ru" ? "очков" : "pts";
+  const roundLabel = language === "ru" ? "раунд" : "round";
 
-  const rgbLabel = (r: number, g: number, b: number) => {
-    return `RGB ${r} ${g} ${b}`;
-  };
+  const tr = t.game.color;
 
-  const formatTime = (ms: number) => {
-    return (Math.max(0, ms) / 1000).toFixed(1);
-  };
-
-  const isPlaying = gameState !== "intro" && gameState !== "result";
-
-  if (gameState === "intro") {
+  if (phase === "intro") {
     return (
       <div style={styles.container}>
-        <header style={styles.topBar}>
-          <button onClick={goToMain} className="icon-btn" style={styles.backBtn}>
-            <ArrowLeft size={22} />
-          </button>
-          <div style={styles.gameTitle}>glazik game</div>
-          <div style={{ width: 44 }} />
-        </header>
-
+        <TopBar onBack={goToMain} title="glazik game" />
         <main style={styles.introMain}>
           <div style={styles.introCard}>
+            <div style={styles.introGlow} />
             <div style={{ ...styles.cardIcon, background: "var(--accent-color-bg)" }}>
-              <Palette size={40} style={{ color: "var(--accent-color)" }} />
+              <Palette size={36} style={{ color: "var(--accent-color)" }} />
             </div>
-            <h1 style={{ ...styles.gameTitleText, color: "var(--accent-color)" }}>
-              {t.game.color.title}
-            </h1>
+            <h1 style={styles.gameTitleText}>{tr.title}</h1>
             <p style={styles.introDesc}>
               {language === "ru"
-                ? "Запомни цвет, который появится на 5 секунд. Затем воспроизведи его с помощью ползунков RGB. Чем точнее — тем больше очков."
-                : "Memorize the color that appears for 5 seconds. Then recreate it using RGB sliders. The more accurate — the more points."}
+                ? "На 5 секунд появится цвет — запомни его оттенок. Затем собери такой же из ползунков RGB. Чем точнее совпадение, тем больше очков."
+                : "A color appears for 5 seconds — memorize its shade. Then rebuild it with the RGB sliders. The closer your match, the more points."}
             </p>
-            <div style={styles.rulesList}>
-              <div style={styles.ruleItem}>
-                <span style={styles.ruleNumber}>5</span>
-                <span style={styles.ruleText}>{language === "ru" ? "раундов" : "rounds"}</span>
-              </div>
-              <div style={styles.ruleItem}>
-                <span style={styles.ruleNumber}>5 сек</span>
-                <span style={styles.ruleText}>{language === "ru" ? "запоминание" : "memorize"}</span>
-              </div>
-              <div style={styles.ruleItem}>
-                <span style={styles.ruleNumber}>100</span>
-                <span style={styles.ruleText}>{language === "ru" ? "макс очков" : "max pts"}</span>
-              </div>
+
+            <div style={styles.steps}>
+              <Step n={1} icon={<Eye size={18} />} label={language === "ru" ? "смотри" : "watch"} />
+              <Step n={2} icon={<SlidersIcon size={18} />} label={language === "ru" ? "собирай" : "build"} />
+              <Step n={3} icon={<Check size={18} />} label={language === "ru" ? "сравни" : "match"} />
             </div>
+
+            <div style={styles.rulesList}>
+              <Rule n="5" label={language === "ru" ? "раундов" : "rounds"} />
+              <Rule n="5c" label={language === "ru" ? "запоминание" : "memorize"} />
+              <Rule n="100" label={language === "ru" ? "макс очков" : "max pts"} />
+            </div>
+
             <button onClick={startGame} style={styles.playBtn}>
+              <Sparkles size={18} style={{ marginRight: 8, verticalAlign: -3 }} />
               {language === "ru" ? "начать игру" : "start game"}
             </button>
           </div>
@@ -166,118 +171,103 @@ export default function ColorGame() {
     );
   }
 
-  if (gameState === "countdown") {
+  if (phase === "countdown") {
     return (
       <div style={styles.container}>
-        <header style={styles.topBar}>
-          <button onClick={goToMain} className="icon-btn" style={styles.backBtn}>
-            <ArrowLeft size={22} />
-          </button>
-          <div style={styles.gameTitle}>{t.game.color.round} {round}/{maxRounds}</div>
-          <div style={styles.scoreDisplay}>{totalScore} {language === "ru" ? "очков" : "pts"}</div>
-        </header>
-
+        <TopBar onBack={goToMain} title={`${tr.round} ${round}/${MAX_ROUNDS}`} score={totalScore} t={t} lang={language} />
         <main style={styles.gameMain}>
           <div style={styles.countdownBox}>
-            <div style={styles.countdownNumber}>{count}</div>
-            <p style={styles.countdownText}>{language === "ru" ? "Приготовься..." : "Get ready..."}</p>
-          </div>
-        </main>
-      </div>
-    );
-  }
-
-  if (gameState === "show") {
-    return (
-      <div style={styles.container}>
-        <header style={styles.topBar}>
-          <button onClick={goToMain} className="icon-btn" style={styles.backBtn}>
-            <ArrowLeft size={22} />
-          </button>
-          <div style={styles.gameTitle}>{t.game.color.round} {round}/{maxRounds}</div>
-          <div style={styles.scoreDisplay}>{totalScore} {language === "ru" ? "очков" : "pts"}</div>
-        </header>
-
-        <main style={styles.gameMain}>
-          <div className="game-layout game-layout--color">
-            <div style={{
-              ...styles.bigColorBox,
-              background: rgbToHex(targetColor.r, targetColor.g, targetColor.b),
-            }} />
-            <div className="timer-stack" style={styles.timerBox}>
-              <span style={styles.timerLabel}>{language === "ru" ? "Осталось" : "Left"}</span>
-              <span style={styles.timerValueBlack}>{formatTime(showTime)}c</span>
+            <div style={styles.countdownNumber}>{count > 0 ? count : "•"}</div>
+            <p style={styles.countdownText}>
+              {language === "ru" ? "Приготовься запоминать" : "Get ready to memorize"}
+            </p>
+            <div style={styles.countdownHint}>
+              {language === "ru" ? "цвет появится через" : "color appears in"} <strong>{count}</strong>
             </div>
           </div>
-          <p style={styles.rememberText}>{t.game.color.memorize}</p>
         </main>
       </div>
     );
   }
 
-  if (gameState === "guess") {
+  if (phase === "show") {
+    const seconds = (showTime / 1000).toFixed(1);
     return (
       <div style={styles.container}>
-        <header style={styles.topBar}>
-          <button onClick={goToMain} className="icon-btn" style={styles.backBtn}>
-            <ArrowLeft size={22} />
-          </button>
-          <div style={styles.gameTitle}>{t.game.color.round} {round}/{maxRounds}</div>
-          <div style={styles.scoreDisplay}>{totalScore} {language === "ru" ? "очков" : "pts"}</div>
-        </header>
+        <TopBar onBack={goToMain} title={`${tr.round} ${round}/${MAX_ROUNDS}`} score={totalScore} t={t} lang={language} />
+        <main style={styles.gameMain}>
+          <div style={styles.memorizeWrap}>
+            <div style={styles.stage}>
+              <div
+                style={{
+                  ...styles.bigColorBox,
+                  background: rgbToHex(target.r, target.g, target.b),
+                }}
+              />
+              <div style={styles.timerBox}>
+                <span style={styles.timerLabel}>{language === "ru" ? "осталось" : "left"}</span>
+                <span style={styles.timerValue}>{seconds}<span style={styles.timerUnit}>c</span></span>
+                <div style={styles.timerBarTrack}>
+                  <div style={{ ...styles.timerBarFill, width: `${(showTime / SHOW_DURATION_MS) * 100}%` }} />
+                </div>
+              </div>
+            </div>
+            <p style={styles.rememberText}>
+              <Eye size={18} style={{ verticalAlign: -3, marginRight: 8, color: "var(--accent-color)" }} />
+              {tr.memorize}
+            </p>
+          </div>
+        </main>
+      </div>
+    );
+  }
 
+  if (phase === "guess") {
+    return (
+      <div style={styles.container}>
+        <TopBar onBack={goToMain} title={`${tr.round} ${round}/${MAX_ROUNDS}`} score={totalScore} t={t} lang={language} />
         <main style={styles.gameMain}>
           <div style={styles.guessCard}>
-            <p style={styles.questionText}>{t.game.color.match}</p>
-            
-            <div style={styles.bigPreviewSection}>
-              <div style={styles.previewLabel}>{language === "ru" ? "Твой цвет" : "Your color"}</div>
-              <div style={{
-                ...styles.bigUserPreview,
-                background: rgbToHex(userColor.r, userColor.g, userColor.b),
-              }} />
+            <p style={styles.questionText}>{tr.match}</p>
+
+            <div style={styles.previewRow}>
+              <ColorChip
+                label={language === "ru" ? "предпросмотр" : "preview"}
+                color={user}
+                big
+              />
+              <div style={styles.hexBox}>
+                <span style={styles.hexLabel}>HEX</span>
+                <span style={styles.hexValue}>{rgbToHex(user.r, user.g, user.b).toUpperCase()}</span>
+              </div>
             </div>
 
             <div style={styles.sliders}>
-              <div style={styles.sliderRow}>
-                <label style={styles.sliderLabel}>R</label>
-                <input
-                  type="range"
-                  min="0"
-                  max="255"
-                  value={userColor.r}
-                  onChange={(e) => setUserColor({ ...userColor, r: parseInt(e.target.value) })}
-                  style={styles.slider}
-                />
-                <span style={styles.sliderValue}>{userColor.r}</span>
-              </div>
-              <div style={styles.sliderRow}>
-                <label style={styles.sliderLabel}>G</label>
-                <input
-                  type="range"
-                  min="0"
-                  max="255"
-                  value={userColor.g}
-                  onChange={(e) => setUserColor({ ...userColor, g: parseInt(e.target.value) })}
-                  style={styles.slider}
-                />
-                <span style={styles.sliderValue}>{userColor.g}</span>
-              </div>
-              <div style={styles.sliderRow}>
-                <label style={styles.sliderLabel}>B</label>
-                <input
-                  type="range"
-                  min="0"
-                  max="255"
-                  value={userColor.b}
-                  onChange={(e) => setUserColor({ ...userColor, b: parseInt(e.target.value) })}
-                  style={styles.slider}
-                />
-                <span style={styles.sliderValue}>{userColor.b}</span>
-              </div>
+              <SliderRow
+                label="R"
+                value={user.r}
+                onChange={v => setUser({ ...user, r: v })}
+                channel="r"
+                accent="var(--rgb-r)"
+              />
+              <SliderRow
+                label="G"
+                value={user.g}
+                onChange={v => setUser({ ...user, g: v })}
+                channel="g"
+                accent="var(--rgb-g)"
+              />
+              <SliderRow
+                label="B"
+                value={user.b}
+                onChange={v => setUser({ ...user, b: v })}
+                channel="b"
+                accent="var(--rgb-b)"
+              />
             </div>
 
             <button onClick={submitGuess} style={styles.submitBtn}>
+              <Check size={18} style={{ marginRight: 8, verticalAlign: -3 }} />
               {language === "ru" ? "проверить" : "check"}
             </button>
           </div>
@@ -286,54 +276,59 @@ export default function ColorGame() {
     );
   }
 
+  // result
+  const accuracyPct = Math.round(clamp(accuracy, 0, 1) * 100);
+  const verdict =
+    accuracyPct >= 90 ? (language === "ru" ? "идеально!" : "perfect!")
+      : accuracyPct >= 70 ? (language === "ru" ? "отлично" : "great")
+        : accuracyPct >= 45 ? (language === "ru" ? "неплохо" : "not bad")
+          : (language === "ru" ? "попробуй ещё" : "try again");
+
   return (
     <div style={styles.container}>
-      <header style={styles.topBar}>
-        <button onClick={goToMain} className="icon-btn" style={styles.backBtn}>
-          <ArrowLeft size={22} />
-        </button>
-        <div style={styles.gameTitle}>{language === "ru" ? "Результат раунда" : "Round result"}</div>
-        <div style={{ width: 44 }} />
-      </header>
-
+      <TopBar
+        onBack={goToMain}
+        title={language === "ru" ? "результат раунда" : "round result"}
+        t={t}
+        lang={language}
+      />
       <main style={styles.gameMain}>
         <div style={styles.resultCard}>
-          <div style={styles.resultScore}>
-            <span style={{ 
-              fontFamily: "var(--font-display)",
-              fontSize: "var(--text-display)",
-              color: "var(--text-primary)",
-            }}>
-              {score}
-            </span>
-            <span style={styles.resultLabel}>{language === "ru" ? "очков" : "pts"}</span>
+          <div style={styles.resultHero}>
+            <div style={styles.resultScore}>{score}</div>
+            <div style={styles.resultLabel}>{ptsLabel}</div>
+            <div style={styles.resultVerdict}>{verdict}</div>
           </div>
 
           <div style={styles.resultColors}>
-            <div style={styles.resultColorCard}>
-              <div style={styles.resultColorLabel}>{language === "ru" ? "Правильный цвет" : "Correct color"}</div>
-              <div style={{
-                ...styles.bigColorResult,
-                background: rgbToHex(targetColor.r, targetColor.g, targetColor.b),
-              }} />
-              <div style={styles.resultRgb}>{rgbLabel(targetColor.r, targetColor.g, targetColor.b)}</div>
+            <ResultSwatch
+              label={language === "ru" ? "правильный" : "correct"}
+              color={target}
+              border
+            />
+            <div style={styles.resultArrow}>→</div>
+            <ResultSwatch
+              label={language === "ru" ? "твой" : "yours"}
+              color={user}
+            />
+          </div>
+
+          <div style={styles.accuracyRow}>
+            <div style={styles.accuracyTop}>
+              <span style={styles.accuracyLabel}>{accuracyLabel}</span>
+              <span style={styles.accuracyValue}>{accuracyPct}%</span>
             </div>
-            <div style={styles.resultColorCard}>
-              <div style={styles.resultColorLabel}>{language === "ru" ? "Твой цвет" : "Your color"}</div>
-              <div style={{
-                ...styles.bigColorResult,
-                background: rgbToHex(userColor.r, userColor.g, userColor.b),
-              }} />
-              <div style={styles.resultRgb}>{rgbLabel(userColor.r, userColor.g, userColor.b)}</div>
+            <div style={styles.accuracyTrack}>
+              <div style={{ ...styles.accuracyFill, width: `${accuracyPct}%` }} />
             </div>
           </div>
 
           <div style={styles.totalScore}>
-            {language === "ru" ? "Всего очков" : "Total"}: <strong>{totalScore}</strong>
+            {language === "ru" ? "всего" : "total"} <strong>{totalScore}</strong> {ptsLabel}
           </div>
 
           <button onClick={nextRound} style={styles.nextBtn}>
-            {round >= maxRounds ? t.game.color.finish : t.game.color.next}
+            {round >= MAX_ROUNDS ? tr.finish : tr.next}
           </button>
         </div>
       </main>
@@ -341,199 +336,432 @@ export default function ColorGame() {
   );
 }
 
-const styles: Record<string, React.CSSProperties> = {
+/* ---------- tiny components ---------- */
+
+function TopBar({
+  onBack, title, score, t, lang,
+}: {
+  onBack: () => void;
+  title: string;
+  score?: number;
+  t?: any;
+  lang?: "ru" | "en";
+}) {
+  return (
+    <header style={styles.topBar}>
+      <button onClick={onBack} style={styles.backBtn} aria-label="back">
+        <ArrowLeft size={20} />
+      </button>
+      <div style={styles.gameTitle}>{title}</div>
+      {typeof score === "number" ? (
+        <div style={styles.scoreDisplay}>
+          {score} {(lang === "ru" ? "очков" : "pts")}
+        </div>
+      ) : (
+        <div style={{ width: 40 }} />
+      )}
+    </header>
+  );
+}
+
+function Step({ n, icon, label }: { n: number; icon: React.ReactNode; label: string }) {
+  return (
+    <div style={styles.step}>
+      <div style={styles.stepNum}>{n}</div>
+      <div style={styles.stepIcon}>{icon}</div>
+      <div style={styles.stepLabel}>{label}</div>
+    </div>
+  );
+}
+
+function Rule({ n, label }: { n: string; label: string }) {
+  return (
+    <div style={styles.ruleItem}>
+      <span style={styles.ruleNumber}>{n}</span>
+      <span style={styles.ruleLabel}>{label}</span>
+    </div>
+  );
+}
+
+function ColorChip({
+  label, color, big,
+}: { label: string; color: { r: number; g: number; b: number }; big?: boolean }) {
+  return (
+    <div style={styles.chip}>
+      <div
+        style={{
+          ...(big ? styles.chipBig : styles.chipSmall),
+          background: rgbToHex(color.r, color.g, color.b),
+        }}
+      />
+      <span style={styles.chipLabel}>{label}</span>
+    </div>
+  );
+}
+
+function SliderRow({
+  label, value, onChange, channel, accent,
+}: {
+  label: string;
+  value: number;
+  onChange: (v: number) => void;
+  channel: "r" | "g" | "b";
+  accent: string;
+}) {
+  return (
+    <div style={styles.sliderRow}>
+      <div style={{ ...styles.sliderLabel, color: accent }}>{label}</div>
+      <div style={styles.sliderTrack}>
+        <div
+          style={{
+            ...styles.sliderFill,
+            width: `${(value / 255) * 100}%`,
+            background: accent,
+          }}
+        />
+        <input
+          type="range"
+          min={0}
+          max={255}
+          value={value}
+          onChange={e => onChange(parseInt(e.target.value, 10))}
+          style={{
+            ...styles.sliderInput,
+            background: TRACK_GRADIENT(accent),
+          }}
+        />
+      </div>
+      <div style={styles.sliderValue}>{value}</div>
+    </div>
+  );
+}
+
+function ResultSwatch({
+  label, color, border,
+}: { label: string; color: { r: number; g: number; b: number }; border?: boolean }) {
+  return (
+    <div style={styles.resultSwatch}>
+      <div
+        style={{
+          ...styles.resultSwatchBox,
+          background: rgbToHex(color.r, color.g, color.b),
+          boxShadow: border ? `0 0 0 2px ${rgbToHex(color.r, color.g, color.b)}55 inset` : undefined,
+        }}
+      />
+      <div style={styles.resultSwatchLabel}>{label}</div>
+      <div style={styles.resultSwatchRgb}>
+        RGB {color.r} {color.g} {color.b}
+      </div>
+    </div>
+  );
+}
+
+import type { CSSProperties } from "react";
+
+export const styles: Record<string, CSSProperties> = {
+  /* ---------- layout ---------- */
   container: {
     minHeight: "100vh",
     display: "flex",
     flexDirection: "column",
+    background: "var(--bg-app)",
   },
   topBar: {
-    height: "64px",
-    padding: "0 24px",
+    height: 64,
+    padding: "0 20px",
     display: "flex",
     alignItems: "center",
     justifyContent: "space-between",
-    background: "transparent",
+    gap: 12,
   },
   backBtn: {
-    width: "44px",
-    height: "44px",
+    width: 40,
+    height: 40,
     borderRadius: "var(--radius-md)",
-    border: "1.5px solid var(--border-subtle)",
-    background: "transparent",
+    border: "1px solid var(--border-subtle)",
+    background: "var(--bg-surface)",
     color: "var(--text-secondary)",
     display: "flex",
     alignItems: "center",
     justifyContent: "center",
     cursor: "pointer",
-  },
-  logoDisabled: {
-    fontFamily: "var(--font-heading)",
-    fontWeight: 600,
-    fontSize: "22px",
-    color: "var(--text-tertiary)",
-    cursor: "default",
+    backdropFilter: "blur(8px)",
   },
   gameTitle: {
     fontFamily: "var(--font-heading)",
     fontWeight: 600,
-    fontSize: "18px",
+    fontSize: 16,
     color: "var(--text-primary)",
+    letterSpacing: "-0.01em",
   },
   scoreDisplay: {
     fontFamily: "var(--font-body)",
     fontWeight: 500,
-    fontSize: "15px",
+    fontSize: 14,
     color: "var(--text-secondary)",
-    minWidth: "80px",
-    textAlign: "right",
+    background: "var(--bg-surface)",
+    border: "1px solid var(--border-subtle)",
+    padding: "6px 12px",
+    borderRadius: 999,
+    minWidth: 80,
+    textAlign: "center",
   },
+
+  /* ---------- intro ---------- */
   introMain: {
     flex: 1,
     display: "flex",
     alignItems: "center",
     justifyContent: "center",
-    padding: "var(--space-8) var(--page-padding)",
+    padding: "32px 20px",
   },
   introCard: {
+    position: "relative",
+    overflow: "hidden",
     background: "var(--bg-surface)",
-    border: "1.5px solid var(--border-subtle)",
-    borderRadius: "var(--radius-xl)",
-    padding: "48px",
-    maxWidth: "440px",
+    border: "1px solid var(--border-subtle)",
+    borderRadius: 24,
+    padding: "40px 36px",
+    maxWidth: 460,
     width: "100%",
     boxShadow: "var(--shadow-elevated)",
     textAlign: "center",
   },
+  introGlow: {
+    position: "absolute",
+    inset: -120,
+    background:
+      "radial-gradient(closest-side, var(--accent-color-bg), transparent 70%)",
+    opacity: 0.7,
+    pointerEvents: "none",
+  },
   cardIcon: {
-    width: "72px",
-    height: "72px",
-    borderRadius: "var(--radius-lg)",
+    position: "relative",
+    width: 64,
+    height: 64,
+    borderRadius: 18,
     display: "flex",
     alignItems: "center",
     justifyContent: "center",
     margin: "0 auto",
+    boxShadow: "0 8px 24px rgba(0,0,0,0.06)",
   },
   gameTitleText: {
+    position: "relative",
     fontFamily: "var(--font-display)",
     fontSize: "var(--text-2xl)",
-    marginTop: "var(--space-4)",
+    color: "var(--text-primary)",
+    marginTop: 16,
+    letterSpacing: "-0.02em",
   },
   introDesc: {
+    position: "relative",
     fontFamily: "var(--font-body)",
-    fontSize: "var(--text-base)",
+    fontSize: 14.5,
     color: "var(--text-secondary)",
-    marginTop: "var(--space-4)",
+    marginTop: 12,
     lineHeight: 1.6,
   },
-  rulesList: {
+  steps: {
+    position: "relative",
     display: "flex",
     justifyContent: "center",
-    gap: "var(--space-8)",
-    marginTop: "var(--space-6)",
-    flexWrap: "wrap",
+    gap: 18,
+    marginTop: 22,
+  },
+  step: {
+    display: "flex",
+    flexDirection: "column",
+    alignItems: "center",
+    gap: 6,
+    minWidth: 70,
+  },
+  stepNum: {
+    width: 28,
+    height: 28,
+    borderRadius: 999,
+    background: "var(--accent-color-bg)",
+    color: "var(--accent-color)",
+    fontFamily: "var(--font-heading)",
+    fontWeight: 600,
+    fontSize: 13,
+    display: "flex",
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  stepIcon: {
+    color: "var(--text-secondary)",
+  },
+  stepLabel: {
+    fontFamily: "var(--font-body)",
+    fontSize: 12,
+    color: "var(--text-tertiary)",
+  },
+  rulesList: {
+    position: "relative",
+    display: "flex",
+    justifyContent: "center",
+    gap: 24,
+    marginTop: 22,
+    paddingTop: 18,
+    borderTop: "1px dashed var(--border-subtle)",
   },
   ruleItem: {
     display: "flex",
     flexDirection: "column",
     alignItems: "center",
+    gap: 2,
   },
   ruleNumber: {
-    fontFamily: "var(--font-heading)",
+    fontFamily: "var(--font-display)",
     fontWeight: 600,
-    fontSize: "var(--text-xl)",
+    fontSize: 18,
     color: "var(--text-primary)",
   },
-  ruleText: {
+  ruleLabel: {
     fontFamily: "var(--font-body)",
-    fontSize: "var(--text-xs)",
+    fontSize: 11.5,
     color: "var(--text-tertiary)",
-    marginTop: "4px",
+    textTransform: "uppercase",
+    letterSpacing: "0.06em",
   },
   playBtn: {
-    marginTop: "var(--space-8)",
-    padding: "14px 40px",
+    position: "relative",
+    marginTop: 24,
+    padding: "13px 28px",
     background: "var(--accent-color)",
     color: "#fff",
     border: "none",
-    borderRadius: "var(--radius-md)",
+    borderRadius: 14,
     fontFamily: "var(--font-body)",
     fontWeight: 600,
-    fontSize: "16px",
+    fontSize: 15,
     cursor: "pointer",
+    boxShadow: "0 8px 20px rgba(0,0,0,0.12)",
+    display: "inline-flex",
+    alignItems: "center",
   },
+
+  /* ---------- countdown ---------- */
   gameMain: {
     flex: 1,
     display: "flex",
     flexDirection: "column",
     alignItems: "center",
     justifyContent: "center",
-    padding: "var(--space-8) var(--page-padding)",
+    padding: "24px 20px",
   },
   countdownBox: {
     display: "flex",
     flexDirection: "column",
     alignItems: "center",
-    justifyContent: "center",
+    gap: 8,
   },
   countdownNumber: {
     fontFamily: "var(--font-display)",
-    fontSize: "140px",
+    fontSize: 140,
     color: "var(--accent-color)",
     lineHeight: 1,
+    textShadow: "0 12px 40px rgba(0,0,0,0.08)",
   },
   countdownText: {
     fontFamily: "var(--font-heading)",
     fontWeight: 500,
-    fontSize: "var(--text-xl)",
+    fontSize: 18,
     color: "var(--text-secondary)",
-    marginTop: "var(--space-4)",
   },
-  gameAreaWithTimer: {
+  countdownHint: {
+    marginTop: 6,
+    fontFamily: "var(--font-body)",
+    fontSize: 13,
+    color: "var(--text-tertiary)",
+    background: "var(--bg-surface)",
+    border: "1px solid var(--border-subtle)",
+    padding: "6px 12px",
+    borderRadius: 999,
+  },
+
+  /* ---------- show (memorize) ---------- */
+  memorizeWrap: {
     display: "flex",
-    alignItems: "flex-start",
-    gap: "40px",
-    minWidth: "540px",
+    flexDirection: "column",
+    alignItems: "center",
+    gap: 18,
+  },
+  stage: {
+    display: "flex",
+    alignItems: "center",
+    gap: 28,
   },
   bigColorBox: {
-    width: "400px",
-    height: "400px",
-    borderRadius: "var(--radius-xl)",
-    border: "1px solid rgba(26,25,22,0.12)",
-    boxShadow: "0 16px 44px rgba(26,25,22,0.2)",
+    width: 360,
+    height: 360,
+    borderRadius: 28,
+    border: "1px solid rgba(0,0,0,0.06)",
+    boxShadow: "0 20px 50px rgba(0,0,0,0.18)",
     flexShrink: 0,
+    transition: "background 0.2s ease",
   },
   timerBox: {
     display: "flex",
     flexDirection: "column",
     alignItems: "flex-start",
-    paddingTop: "12px",
-    width: "140px",
+    width: 130,
   },
   timerLabel: {
     fontFamily: "var(--font-body)",
-    fontSize: "14px",
+    fontSize: 12,
     color: "var(--text-tertiary)",
+    textTransform: "uppercase",
+    letterSpacing: "0.08em",
   },
-  timerValueBlack: {
+  timerValue: {
     fontFamily: "var(--font-display)",
-    fontSize: "48px",
-    color: "#1A1916",
+    fontSize: 44,
+    color: "var(--text-primary)",
     fontVariantNumeric: "tabular-nums",
+    lineHeight: 1.1,
+    marginTop: 4,
+  },
+  timerUnit: {
+    fontSize: 18,
+    color: "var(--text-tertiary)",
+    marginLeft: 2,
+  },
+  timerBarTrack: {
+    width: "100%",
+    height: 6,
+    background: "var(--border-subtle)",
+    borderRadius: 999,
+    marginTop: 10,
+    overflow: "hidden",
+  },
+  timerBarFill: {
+    height: "100%",
+    background: "var(--accent-color)",
+    borderRadius: 999,
+    transition: "width 0.05s linear",
   },
   rememberText: {
+    display: "inline-flex",
+    alignItems: "center",
     fontFamily: "var(--font-heading)",
     fontWeight: 500,
-    fontSize: "var(--text-xl)",
+    fontSize: 16,
     color: "var(--text-primary)",
-    marginTop: "var(--space-6)",
+    background: "var(--bg-surface)",
+    border: "1px solid var(--border-subtle)",
+    padding: "8px 14px",
+    borderRadius: 999,
   },
+
+  /* ---------- guess ---------- */
   guessCard: {
     background: "var(--bg-surface)",
-    border: "1.5px solid var(--border-subtle)",
-    borderRadius: "var(--radius-xl)",
-    padding: "40px",
-    maxWidth: "520px",
+    border: "1px solid var(--border-subtle)",
+    borderRadius: 24,
+    padding: "32px 28px",
+    maxWidth: 560,
     width: "100%",
     boxShadow: "var(--shadow-elevated)",
     textAlign: "center",
@@ -541,141 +769,274 @@ const styles: Record<string, React.CSSProperties> = {
   questionText: {
     fontFamily: "var(--font-heading)",
     fontWeight: 600,
-    fontSize: "var(--text-xl)",
+    fontSize: 18,
     color: "var(--text-primary)",
-    marginBottom: "var(--space-6)",
+    marginBottom: 22,
   },
-  bigPreviewSection: {
-    marginBottom: "var(--space-6)",
+  previewRow: {
+    display: "flex",
+    alignItems: "center",
+    justifyContent: "center",
+    gap: 18,
+    marginBottom: 22,
+    flexWrap: "wrap",
   },
-  previewLabel: {
+  chip: {
+    display: "flex",
+    flexDirection: "column",
+    alignItems: "center",
+    gap: 6,
+  },
+  chipSmall: {
+    width: 36,
+    height: 36,
+    borderRadius: 10,
+    border: "1px solid var(--border-subtle)",
+  },
+  chipBig: {
+    width: 240,
+    height: 240,
+    borderRadius: 20,
+    border: "1px solid var(--border-subtle)",
+    boxShadow: "0 12px 30px rgba(0,0,0,0.12)",
+  },
+  chipLabel: {
     fontFamily: "var(--font-body)",
-    fontSize: "14px",
+    fontSize: 11.5,
     color: "var(--text-tertiary)",
-    marginBottom: "12px",
+    textTransform: "uppercase",
+    letterSpacing: "0.06em",
   },
-  bigUserPreview: {
-    width: "200px",
-    height: "200px",
-    borderRadius: "var(--radius-xl)",
-    border: "1.5px solid var(--border-subtle)",
-    margin: "0 auto",
-    boxShadow: "var(--shadow-elevated)",
+  hexBox: {
+    display: "flex",
+    flexDirection: "column",
+    gap: 4,
+    background: "var(--bg-overlay)",
+    border: "1px solid var(--border-subtle)",
+    borderRadius: 12,
+    padding: "10px 14px",
+    minWidth: 110,
   },
+  hexLabel: {
+    fontFamily: "var(--font-body)",
+    fontSize: 10.5,
+    color: "var(--text-tertiary)",
+    textTransform: "uppercase",
+    letterSpacing: "0.08em",
+  },
+  hexValue: {
+    fontFamily: "var(--font-mono)",
+    fontSize: 14,
+    color: "var(--text-primary)",
+    letterSpacing: "0.04em",
+  },
+
   sliders: {
     display: "flex",
     flexDirection: "column",
-    gap: "var(--space-4)",
-    marginBottom: "var(--space-6)",
+    gap: 14,
+    marginBottom: 22,
   },
   sliderRow: {
     display: "flex",
     alignItems: "center",
-    gap: "var(--space-3)",
+    gap: 12,
   },
   sliderLabel: {
-    fontFamily: "var(--font-body)",
-    fontSize: "14px",
-    color: "var(--text-secondary)",
-    width: "24px",
+    fontFamily: "var(--font-display)",
+    fontWeight: 600,
+    fontSize: 16,
+    width: 18,
+    textAlign: "center",
   },
-  slider: {
+  sliderTrack: {
+    position: "relative",
     flex: 1,
-    height: "8px",
-    borderRadius: "var(--radius-full)",
+    height: 10,
+    borderRadius: 999,
+    background: "var(--track-end)",
+    overflow: "hidden",
+  },
+  sliderFill: {
+    position: "absolute",
+    inset: 0,
+    width: "0%",
+    borderRadius: 999,
+    transition: "width 0.05s linear",
+    opacity: 0.85,
+  },
+  sliderInput: {
+    position: "absolute",
+    inset: 0,
+    width: "100%",
+    height: "100%",
+    margin: 0,
     appearance: "none",
-    background: "var(--border-medium)",
+    WebkitAppearance: "none",
+    background: "transparent",
     outline: "none",
+    cursor: "pointer",
   },
   sliderValue: {
     fontFamily: "var(--font-mono)",
-    fontSize: "14px",
-    color: "var(--text-tertiary)",
-    width: "36px",
+    fontSize: 13,
+    color: "var(--text-secondary)",
+    width: 36,
     textAlign: "right",
+    fontVariantNumeric: "tabular-nums",
   },
+
   submitBtn: {
-    padding: "14px 40px",
+    padding: "13px 28px",
     background: "var(--accent-color)",
     color: "#fff",
     border: "none",
-    borderRadius: "var(--radius-md)",
+    borderRadius: 14,
     fontFamily: "var(--font-body)",
     fontWeight: 600,
-    fontSize: "16px",
+    fontSize: 15,
     cursor: "pointer",
+    boxShadow: "0 8px 20px rgba(0,0,0,0.12)",
+    display: "inline-flex",
+    alignItems: "center",
   },
+
+  /* ---------- result ---------- */
   resultCard: {
     background: "var(--bg-surface)",
-    border: "1.5px solid var(--border-subtle)",
-    borderRadius: "var(--radius-xl)",
-    padding: "48px",
-    maxWidth: "720px",
+    border: "1px solid var(--border-subtle)",
+    borderRadius: 24,
+    padding: "36px 32px",
+    maxWidth: 720,
     width: "100%",
     boxShadow: "var(--shadow-elevated)",
     textAlign: "center",
   },
-  resultScore: {
+  resultHero: {
     display: "flex",
     flexDirection: "column",
     alignItems: "center",
+    gap: 2,
+  },
+  resultScore: {
+    fontFamily: "var(--font-display)",
+    fontSize: 64,
+    color: "var(--text-primary)",
+    lineHeight: 1,
+    letterSpacing: "-0.03em",
   },
   resultLabel: {
     fontFamily: "var(--font-body)",
-    fontSize: "var(--text-sm)",
-    color: "var(--text-secondary)",
-    marginTop: "var(--space-1)",
+    fontSize: 13,
+    color: "var(--text-tertiary)",
+    textTransform: "uppercase",
+    letterSpacing: "0.08em",
+  },
+  resultVerdict: {
+    marginTop: 8,
+    fontFamily: "var(--font-heading)",
+    fontSize: 14,
+    color: "var(--accent-color)",
+    background: "var(--accent-color-bg)",
+    padding: "4px 12px",
+    borderRadius: 999,
   },
   resultColors: {
     display: "flex",
-    alignItems: "flex-start",
+    alignItems: "center",
     justifyContent: "center",
-    gap: "var(--space-8)",
-    marginTop: "var(--space-6)",
+    gap: 22,
+    marginTop: 26,
     flexWrap: "wrap",
   },
-  resultColorCard: {
+  resultSwatch: {
     display: "flex",
     flexDirection: "column",
     alignItems: "center",
-    gap: "var(--space-2)",
+    gap: 8,
   },
-  resultColorLabel: {
+  resultSwatchBox: {
+    width: 200,
+    height: 200,
+    borderRadius: 22,
+    border: "1px solid var(--border-subtle)",
+    boxShadow: "0 16px 36px rgba(0,0,0,0.14)",
+  },
+  resultSwatchLabel: {
     fontFamily: "var(--font-body)",
-    fontSize: "13px",
+    fontSize: 12,
     color: "var(--text-tertiary)",
+    textTransform: "uppercase",
+    letterSpacing: "0.06em",
   },
-  resultRgb: {
+  resultSwatchRgb: {
     fontFamily: "var(--font-mono)",
-    fontSize: "12px",
+    fontSize: 12,
     color: "var(--text-secondary)",
     letterSpacing: "0.02em",
   },
-  bigColorResult: {
-    width: "240px",
-    height: "240px",
-    borderRadius: "var(--radius-xl)",
+  resultArrow: {
+    fontFamily: "var(--font-display)",
+    fontSize: 28,
+    color: "var(--text-tertiary)",
+  },
+  accuracyRow: {
+    marginTop: 24,
+    padding: "14px 16px",
+    background: "var(--bg-overlay)",
     border: "1px solid var(--border-subtle)",
-    boxShadow: "var(--shadow-elevated)",
+    borderRadius: 14,
+    textAlign: "left",
+  },
+  accuracyTop: {
+    display: "flex",
+    justifyContent: "space-between",
+    alignItems: "baseline",
+    marginBottom: 8,
+  },
+  accuracyLabel: {
+    fontFamily: "var(--font-body)",
+    fontSize: 12,
+    color: "var(--text-tertiary)",
+    textTransform: "uppercase",
+    letterSpacing: "0.06em",
+  },
+  accuracyValue: {
+    fontFamily: "var(--font-display)",
+    fontSize: 16,
+    color: "var(--text-primary)",
+    fontVariantNumeric: "tabular-nums",
+  },
+  accuracyTrack: {
+    width: "100%",
+    height: 8,
+    background: "var(--border-subtle)",
+    borderRadius: 999,
+    overflow: "hidden",
+  },
+  accuracyFill: {
+    height: "100%",
+    background: "var(--accent-color)",
+    borderRadius: 999,
+    transition: "width 0.4s ease",
   },
   totalScore: {
-    marginTop: "var(--space-6)",
-    padding: "var(--space-3)",
-    background: "var(--bg-overlay)",
-    borderRadius: "var(--radius-md)",
+    marginTop: 18,
     fontFamily: "var(--font-body)",
-    fontSize: "var(--text-base)",
+    fontSize: 14,
+    color: "var(--text-secondary)",
   },
   nextBtn: {
-    marginTop: "var(--space-6)",
-    padding: "14px 40px",
+    marginTop: 18,
+    padding: "13px 28px",
     background: "var(--accent-color)",
     color: "#fff",
     border: "none",
-    borderRadius: "var(--radius-md)",
+    borderRadius: 14,
     fontFamily: "var(--font-body)",
     fontWeight: 600,
-    fontSize: "16px",
+    fontSize: 15,
     cursor: "pointer",
+    boxShadow: "0 8px 20px rgba(0,0,0,0.12)",
   },
 };
