@@ -9,6 +9,7 @@ interface ProfileData {
     f1: number;
     color: number;
     angle: number;
+    spot: number;
   };
   lastRuns: {
     game: string;
@@ -19,7 +20,7 @@ interface ProfileData {
 
 const defaultProfile: ProfileData = {
   nickname: "Игрок",
-  bestScores: { flowers: 0, f1: 0, color: 0, angle: 0 },
+  bestScores: { flowers: 0, f1: 0, color: 0, angle: 0, spot: 0 },
   lastRuns: [],
 };
 
@@ -29,16 +30,28 @@ export function useProfile() {
   useEffect(() => {
     const saved = localStorage.getItem("glazik-profile");
     if (saved) {
-      setProfile(JSON.parse(saved));
+      try {
+        const parsed = JSON.parse(saved);
+        setProfile({
+          ...defaultProfile,
+          ...parsed,
+          bestScores: {
+            ...defaultProfile.bestScores,
+            ...(parsed.bestScores ?? {}),
+          },
+          lastRuns: Array.isArray(parsed.lastRuns) ? parsed.lastRuns : [],
+        });
+      } catch {}
     }
   }, []);
 
-  const saveScore = useCallback((game: "flowers" | "f1" | "color" | "angle", score: number) => {
+  const saveScore = useCallback((game: "flowers" | "f1" | "color" | "angle" | "spot", score: number) => {
     const gameNames = {
       flowers: "Цветочки",
       f1: "Светофор F1",
       color: "Цвет",
       angle: "Угол",
+      spot: "Отличие",
     };
 
     const newBest = Math.max(profile.bestScores[game], score);

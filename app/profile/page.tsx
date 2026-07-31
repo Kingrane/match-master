@@ -11,6 +11,7 @@ interface ProfileData {
     f1: number;
     color: number;
     angle: number;
+    spot: number;
   };
   lastRuns: {
     game: string;
@@ -23,7 +24,7 @@ export default function Profile() {
   const { t, language } = useLanguage();
   const [data, setData] = useState<ProfileData>({
     nickname: language === "ru" ? "Игрок" : "Player",
-    bestScores: { flowers: 0, f1: 0, color: 0, angle: 0 },
+    bestScores: { flowers: 0, f1: 0, color: 0, angle: 0, spot: 0 },
     lastRuns: [],
   });
   const [editing, setEditing] = useState(false);
@@ -31,11 +32,17 @@ export default function Profile() {
 
   useEffect(() => {
     const saved = localStorage.getItem("glazik-profile");
-    if (saved) {
-      setData(JSON.parse(saved));
-      setNickname(JSON.parse(saved).nickname);
-    }
-  }, []);
+    if (!saved) return;
+    try {
+      const parsed = JSON.parse(saved);
+      setData({
+        nickname: parsed.nickname || (language === "ru" ? "Игрок" : "Player"),
+        bestScores: { flowers: 0, f1: 0, color: 0, angle: 0, spot: 0, ...(parsed.bestScores ?? {}) },
+        lastRuns: Array.isArray(parsed.lastRuns) ? parsed.lastRuns : [],
+      });
+      setNickname(parsed.nickname || "");
+    } catch {}
+  }, [language]);
 
   const saveNickname = () => {
     const newData = { ...data, nickname: nickname || (language === "ru" ? "Игрок" : "Player") };
@@ -48,7 +55,7 @@ export default function Profile() {
     window.location.href = "/";
   };
 
-  const totalBest = data.bestScores.flowers + data.bestScores.f1 + data.bestScores.color + data.bestScores.angle;
+  const totalBest = data.bestScores.flowers + data.bestScores.f1 + data.bestScores.color + data.bestScores.angle + data.bestScores.spot;
 
   return (
     <div style={styles.container}>
@@ -113,6 +120,10 @@ export default function Profile() {
             <div style={styles.statCard}>
               <span style={styles.statLabel}>{t.nav.angle}</span>
               <span style={styles.statValue}>{data.bestScores.angle}</span>
+            </div>
+            <div style={styles.statCard}>
+              <span style={styles.statLabel}>{t.nav.spot}</span>
+              <span style={styles.statValue}>{data.bestScores.spot}</span>
             </div>
             <div style={{ ...styles.statCard, background: "var(--accent-color-bg)" }}>
               <span style={{ ...styles.statLabel, color: "var(--accent-color)" }}>{language === "ru" ? "Всего" : "Total"}</span>

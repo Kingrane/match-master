@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import { Flower, Zap, Palette, TriangleRight, Volume2, VolumeX, User } from "lucide-react";
+import { Flower, Zap, Palette, TriangleRight, Volume2, VolumeX, User, ScanEye } from "lucide-react";
 import { useLanguage } from "./components/LanguageProvider";
 
 export default function Home() {
@@ -41,6 +41,14 @@ export default function Home() {
       tag: t.home.cards.angle.tag,
       color: "angle",
     },
+    {
+      id: "spot",
+      icon: ScanEye,
+      title: t.home.cards.spot.title,
+      description: t.home.cards.spot.description,
+      tag: t.home.cards.spot.tag,
+      color: "spot",
+    },
   ];
 
   const navLinks = [
@@ -48,6 +56,7 @@ export default function Home() {
     { label: t.nav.f1, href: "/game/f1" },
     { label: t.nav.color, href: "/game/color" },
     { label: t.nav.angle, href: "/game/angle" },
+    { label: t.nav.spot, href: "/game/spot" },
   ];
 
   return (
