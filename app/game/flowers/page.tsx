@@ -1,9 +1,10 @@
 "use client";
 
 import { useState, useEffect, useRef } from "react";
-import { Flower, ArrowLeft, Plus, Minus } from "lucide-react";
+import { Flower, Plus, Minus } from "lucide-react";
 import { useProfile } from "../../components/useProfile";
 import { useLanguage } from "../../components/LanguageProvider";
+import { Header } from "../../components/Header";
 
 const flowerShapes = ["bloom-1", "bloom-2", "bloom-3", "bloom-4", "bloom-5"] as const;
 const flowerShadow = [
@@ -29,7 +30,7 @@ const FlowerSVG = ({ variant, size }: { variant: number; size: number }) => {
         width: size,
         height: size,
         objectFit: "contain",
-        filter: `drop-shadow(0 3px 8px ${shadow})`
+        filter: `drop-shadow(0 3px 8px ${shadow})`,
       }}
       draggable={false}
     />
@@ -125,7 +126,7 @@ export default function FlowersGame() {
     const roundScore = Math.max(0, Math.round((1 - errorPct) * 100));
 
     setScore(roundScore);
-    setTotalScore(s => s + roundScore);
+    setTotalScore((s) => s + roundScore);
     setGameState("result");
   };
 
@@ -135,45 +136,38 @@ export default function FlowersGame() {
       window.location.href = "/";
       return;
     }
-    setRound(r => r + 1);
+    setRound((r) => r + 1);
     setUserGuess(150);
     setCount(3);
     setShowTime(0);
     setGameState("countdown");
   };
 
-  const goToMain = () => {
-    window.location.href = "/";
-  };
-
   const formatTime = (ms: number) => {
     return (Math.max(0, ms) / 1000).toFixed(1);
   };
 
-  const isPlaying = gameState !== "intro" && gameState !== "result";
-  const isResult = gameState === "result";
+  return (
+    <div style={{ minHeight: "100vh", display: "flex", flexDirection: "column", position: "relative" }}>
+      <div className="bg-orbs">
+        <div className="bg-orb bg-orb--1" />
+        <div className="bg-orb bg-orb--2" />
+        <div className="bg-orb bg-orb--3" />
+      </div>
 
-  if (gameState === "intro") {
-    return (
-      <div style={styles.container}>
-        <header style={styles.topBar}>
-          <button onClick={goToMain} className="icon-btn" style={styles.backBtn}>
-            <ArrowLeft size={22} />
-          </button>
-          <div style={styles.gameTitle}>glazik game</div>
-          <div style={{ width: 44 }} />
-        </header>
+      <Header showBack gameTitle={`${t.game.flowers.title} (${round}/${maxRounds})`} />
 
+      {gameState === "intro" && (
         <main style={styles.introMain}>
-          <div style={styles.introCard}>
-            <div style={{ ...styles.cardIcon, background: "var(--accent-flowers-bg)" }}>
-              <Flower size={40} style={{ color: "var(--accent-flowers)" }} />
+          <div className="card card-flowers" style={styles.introCard}>
+            <div style={{ ...styles.cardIcon, background: "var(--bg-surface)" }}>
+              <Flower size={40} style={{ color: "var(--accent-flowers-text)" }} />
             </div>
-            <h1 style={{ ...styles.gameTitleText, color: "var(--accent-flowers)" }}>
+            <h1 style={{ ...styles.gameTitleText, color: "var(--accent-flowers-text)" }}>
               {t.game.flowers.title}
             </h1>
             <p style={styles.introDesc}>
-              {language === "ru" 
+              {language === "ru"
                 ? "На экране появятся цветочки. Постарайся запомнить их количество. Чем точнее твой ответ — тем больше очков."
                 : "Flowers will appear on screen. Try to remember how many. The more accurate your answer — the more points."}
             </p>
@@ -191,47 +185,31 @@ export default function FlowersGame() {
                 <span style={styles.ruleText}>{language === "ru" ? "время" : "time"}</span>
               </div>
             </div>
-            <button onClick={startGame} style={styles.playBtn}>
-              {language === "ru" ? "начать игру" : "start game"}
+            <button
+              onClick={startGame}
+              className="play-btn"
+              style={{
+                marginTop: "32px",
+                background: "var(--accent-flowers-text)",
+                color: "#fff",
+              }}
+            >
+              {language === "ru" ? "Начать игру" : "Start game"}
             </button>
           </div>
         </main>
-      </div>
-    );
-  }
+      )}
 
-  if (gameState === "countdown") {
-    return (
-      <div style={styles.container}>
-        <header style={styles.topBar}>
-          <button onClick={goToMain} className="icon-btn" style={styles.backBtn}>
-            <ArrowLeft size={22} />
-          </button>
-          <div style={styles.gameTitle}>{t.game.flowers.round} {round}/{maxRounds}</div>
-          <div style={styles.scoreDisplay}>{totalScore} {language === "ru" ? "очков" : "pts"}</div>
-        </header>
-
+      {gameState === "countdown" && (
         <main style={styles.gameMain}>
           <div style={styles.countdownBox}>
-            <div style={styles.countdownNumber}>{count}</div>
+            <div style={{ ...styles.countdownNumber, color: "var(--accent-flowers-text)" }}>{count}</div>
             <p style={styles.countdownText}>{language === "ru" ? "Приготовься..." : "Get ready..."}</p>
           </div>
         </main>
-      </div>
-    );
-  }
+      )}
 
-  if (gameState === "show") {
-    return (
-      <div style={styles.container}>
-        <header style={styles.topBar}>
-          <button onClick={goToMain} className="icon-btn" style={styles.backBtn}>
-            <ArrowLeft size={22} />
-          </button>
-          <div style={styles.gameTitle}>Раунд {round}/{maxRounds}</div>
-          <div style={styles.scoreDisplay}>{totalScore} очков</div>
-        </header>
-
+      {gameState === "show" && (
         <main style={styles.gameMain}>
           <div className="game-layout game-layout--flowers">
             <div style={styles.flowersBox}>
@@ -257,31 +235,22 @@ export default function FlowersGame() {
             </div>
           </div>
         </main>
-      </div>
-    );
-  }
+      )}
 
-  if (gameState === "guess") {
-    return (
-      <div style={styles.container}>
-        <header style={styles.topBar}>
-          <button onClick={goToMain} className="icon-btn" style={styles.backBtn}>
-            <ArrowLeft size={22} />
-          </button>
-          <div style={styles.gameTitle}>Раунд {round}/{maxRounds}</div>
-          <div style={styles.scoreDisplay}>{totalScore} очков</div>
-        </header>
-
+      {gameState === "guess" && (
         <main style={styles.gameMain}>
-          <div style={styles.guessCard}>
-            <p style={styles.questionText}>{language === "ru" ? "Сколько цветочков ты видел?" : "How many flowers did you see?"}</p>
+          <div className="card card-flowers" style={{ ...styles.guessCard, maxWidth: "520px", width: "100%", padding: "40px" }}>
+            <p style={styles.questionText}>
+              {language === "ru" ? "Сколько цветочков ты видел?" : "How many flowers did you see?"}
+            </p>
 
             <div style={styles.guessControls}>
               <button
                 onClick={() => setUserGuess(Math.max(10, userGuess - 1))}
-                style={styles.controlBtn}
+                className="icon-btn"
+                style={{ width: "48px", height: "48px" }}
               >
-                <Minus size={20} />
+                <Minus size={22} />
               </button>
 
               <div style={styles.guessDisplay}>
@@ -290,148 +259,121 @@ export default function FlowersGame() {
                   min="10"
                   max="300"
                   value={userGuess}
-                  onChange={(e) => setUserGuess(Math.min(300, Math.max(10, parseInt(e.target.value) || 10)))}
-                  style={styles.guessInput}
+                  onChange={(e) =>
+                    setUserGuess(Math.min(300, Math.max(10, parseInt(e.target.value) || 10)))
+                  }
+                  style={{
+                    width: "160px",
+                    padding: "12px 16px",
+                    border: "2px solid var(--border-medium)",
+                    borderRadius: "var(--radius-md)",
+                    fontSize: "32px",
+                    textAlign: "center",
+                    background: "var(--bg-surface)",
+                    color: "var(--text-primary)",
+                    fontFamily: "var(--font-heading)",
+                    fontWeight: 800,
+                  }}
                 />
-                <span style={styles.guessLabel}>{language === "ru" ? "цветочков" : "flowers"}</span>
+                <span style={styles.guessLabel}>{language === "ru" ? "цветков (10–300)" : "flowers (10–300)"}</span>
               </div>
 
               <button
                 onClick={() => setUserGuess(Math.min(300, userGuess + 1))}
-                style={styles.controlBtn}
+                className="icon-btn"
+                style={{ width: "48px", height: "48px" }}
               >
-                <Plus size={20} />
+                <Plus size={22} />
               </button>
             </div>
 
-            <div style={styles.sliderContainer}>
+            <div style={{ width: "100%", margin: "24px 0" }}>
               <input
                 type="range"
                 min="10"
                 max="300"
                 value={userGuess}
                 onChange={(e) => setUserGuess(parseInt(e.target.value))}
-                style={styles.slider}
+                style={{ width: "100%" }}
               />
-              <div style={styles.sliderLabels}>
+              <div style={{ display: "flex", justifyContent: "space-between", marginTop: "8px", fontFamily: "var(--font-body)", fontSize: "12px", color: "var(--text-tertiary)" }}>
                 <span>10</span>
                 <span>300</span>
               </div>
             </div>
 
-            <button onClick={submitGuess} style={styles.submitBtn}>
+            <button
+              onClick={submitGuess}
+              className="play-btn"
+              style={{ background: "var(--accent-flowers-text)", color: "#fff", width: "100%" }}
+            >
               {t.game.flowers.submit}
             </button>
           </div>
         </main>
-      </div>
-    );
-  }
+      )}
 
-  return (
-    <div style={styles.container}>
-      <header style={styles.topBar}>
-        <button onClick={goToMain} className="icon-btn" style={styles.backBtn}>
-          <ArrowLeft size={22} />
-        </button>
-        <div style={styles.gameTitle}>{language === "ru" ? "Результат раунда" : "Round result"}</div>
-        <div style={{ width: 44 }} />
-      </header>
+      {gameState === "result" && (
+        <main style={styles.gameMain}>
+          <div className="card card-flowers" style={styles.resultCard}>
+            <div style={styles.resultScore}>
+              <span
+                style={{
+                  fontFamily: "var(--font-display)",
+                  fontSize: "64px",
+                  color: "var(--accent-flowers-text)",
+                }}
+              >
+                {score}
+              </span>
+              <span style={styles.resultLabel}>{language === "ru" ? "очков за раунд" : "round pts"}</span>
+            </div>
 
-      <main style={styles.gameMain}>
-        <div style={styles.resultCard}>
-          <div style={styles.resultScore}>
-            <span style={{
-              fontFamily: "var(--font-display)",
-              fontSize: "var(--text-display)",
-              color: "var(--text-primary)",
-            }}>
-              {score}
-            </span>
-            <span style={styles.resultLabel}>{language === "ru" ? "очков" : "pts"}</span>
+            <div style={styles.resultDetails}>
+              <p>
+                {language === "ru" ? "Было" : "Was"}: <strong>{flowerCount}</strong>
+              </p>
+              <p>
+                {language === "ru" ? "Твой ответ" : "Your answer"}: <strong>{userGuess}</strong>
+              </p>
+            </div>
+
+            <div style={styles.totalScore}>
+              {language === "ru" ? "Всего очков" : "Total"}: <strong>{totalScore}</strong>
+            </div>
+
+            <button
+              onClick={nextRound}
+              className="play-btn"
+              style={{ marginTop: "24px", background: "var(--accent-flowers-text)", color: "#fff" }}
+            >
+              {round >= maxRounds ? t.game.flowers.finish : t.game.flowers.next}
+            </button>
           </div>
-
-          <div style={styles.resultDetails}>
-            <p>{language === "ru" ? "Было" : "Was"}: <strong>{flowerCount}</strong></p>
-            <p>{language === "ru" ? "Твой ответ" : "Your answer"}: <strong>{userGuess}</strong></p>
-          </div>
-
-          <div style={styles.totalScore}>
-            {language === "ru" ? "Всего очков" : "Total"}: <strong>{totalScore}</strong>
-          </div>
-
-          <button onClick={nextRound} style={styles.nextBtn}>
-            {round >= maxRounds ? t.game.flowers.finish : t.game.flowers.next}
-          </button>
-        </div>
-      </main>
+        </main>
+      )}
     </div>
   );
 }
 
 const styles: Record<string, React.CSSProperties> = {
-  container: {
-    minHeight: "100vh",
-    display: "flex",
-    flexDirection: "column",
-  },
-  topBar: {
-    height: "64px",
-    padding: "0 24px",
-    display: "flex",
-    alignItems: "center",
-    justifyContent: "space-between",
-    background: "transparent",
-  },
-  backBtn: {
-    width: "44px",
-    height: "44px",
-    borderRadius: "var(--radius-md)",
-    border: "1.5px solid var(--border-subtle)",
-    background: "transparent",
-    color: "var(--text-secondary)",
-    display: "flex",
-    alignItems: "center",
-    justifyContent: "center",
-    cursor: "pointer",
-  },
-  logoDisabled: {
-    fontFamily: "var(--font-heading)",
-    fontWeight: 600,
-    fontSize: "22px",
-    color: "var(--text-tertiary)",
-    cursor: "default",
-  },
-  gameTitle: {
-    fontFamily: "var(--font-heading)",
-    fontWeight: 600,
-    fontSize: "18px",
-    color: "var(--text-primary)",
-  },
-  scoreDisplay: {
-    fontFamily: "var(--font-body)",
-    fontWeight: 500,
-    fontSize: "15px",
-    color: "var(--text-secondary)",
-    minWidth: "80px",
-    textAlign: "right",
-  },
   introMain: {
     flex: 1,
     display: "flex",
     alignItems: "center",
     justifyContent: "center",
-    padding: "var(--space-8) var(--page-padding)",
+    padding: "48px var(--page-padding)",
+    position: "relative",
+    zIndex: 1,
   },
   introCard: {
-    background: "var(--bg-surface)",
-    border: "1.5px solid var(--border-subtle)",
-    borderRadius: "var(--radius-xl)",
     padding: "48px",
-    maxWidth: "440px",
+    maxWidth: "460px",
     width: "100%",
-    boxShadow: "var(--shadow-elevated)",
     textAlign: "center",
+    display: "flex",
+    flexDirection: "column",
+    alignItems: "center",
   },
   cardIcon: {
     width: "72px",
@@ -440,26 +382,25 @@ const styles: Record<string, React.CSSProperties> = {
     display: "flex",
     alignItems: "center",
     justifyContent: "center",
-    margin: "0 auto",
   },
   gameTitleText: {
     fontFamily: "var(--font-display)",
-    fontSize: "var(--text-2xl)",
-    marginTop: "var(--space-4)",
+    fontSize: "32px",
+    marginTop: "16px",
+    marginBottom: "0",
   },
   introDesc: {
     fontFamily: "var(--font-body)",
-    fontSize: "var(--text-base)",
+    fontSize: "16px",
     color: "var(--text-secondary)",
-    marginTop: "var(--space-4)",
+    marginTop: "16px",
     lineHeight: 1.6,
   },
   rulesList: {
     display: "flex",
     justifyContent: "center",
-    gap: "var(--space-8)",
-    marginTop: "var(--space-6)",
-    flexWrap: "wrap",
+    gap: "32px",
+    marginTop: "24px",
   },
   ruleItem: {
     display: "flex",
@@ -468,34 +409,24 @@ const styles: Record<string, React.CSSProperties> = {
   },
   ruleNumber: {
     fontFamily: "var(--font-heading)",
-    fontWeight: 600,
-    fontSize: "var(--text-xl)",
+    fontWeight: 800,
+    fontSize: "20px",
     color: "var(--text-primary)",
   },
   ruleText: {
     fontFamily: "var(--font-body)",
-    fontSize: "var(--text-xs)",
+    fontSize: "12px",
     color: "var(--text-tertiary)",
     marginTop: "4px",
-  },
-  playBtn: {
-    marginTop: "var(--space-8)",
-    padding: "14px 40px",
-    background: "var(--accent-flowers)",
-    color: "#fff",
-    border: "none",
-    borderRadius: "var(--radius-md)",
-    fontFamily: "var(--font-body)",
-    fontWeight: 600,
-    fontSize: "16px",
-    cursor: "pointer",
   },
   gameMain: {
     flex: 1,
     display: "flex",
     alignItems: "center",
     justifyContent: "center",
-    padding: "var(--space-8) var(--page-padding)",
+    padding: "48px var(--page-padding)",
+    position: "relative",
+    zIndex: 1,
   },
   countdownBox: {
     display: "flex",
@@ -506,36 +437,28 @@ const styles: Record<string, React.CSSProperties> = {
   countdownNumber: {
     fontFamily: "var(--font-display)",
     fontSize: "140px",
-    color: "var(--accent-flowers)",
     lineHeight: 1,
   },
   countdownText: {
     fontFamily: "var(--font-heading)",
-    fontWeight: 500,
-    fontSize: "var(--text-xl)",
+    fontWeight: 600,
+    fontSize: "24px",
     color: "var(--text-secondary)",
-    marginTop: "var(--space-4)",
-  },
-  gameAreaWithTimer: {
-    display: "flex",
-    alignItems: "flex-start",
-    gap: "32px",
-    width: "100%",
-    maxWidth: "680px",
+    marginTop: "16px",
   },
   flowersBox: {
     width: "420px",
     height: "420px",
-    background: "linear-gradient(180deg, #141210 0%, #1C1916 100%)",
+    background: "#121016",
     borderRadius: "var(--radius-xl)",
     display: "flex",
     alignItems: "center",
     justifyContent: "center",
-    boxShadow: "0 14px 38px rgba(26,25,22,0.32)",
+    boxShadow: "var(--shadow-floating)",
     overflow: "hidden",
     flexShrink: 0,
     position: "relative",
-    border: "1px solid rgba(255,255,255,0.06)",
+    border: "2px solid var(--border-medium)",
   },
   flowersCanvas: {
     position: "absolute",
@@ -555,46 +478,28 @@ const styles: Record<string, React.CSSProperties> = {
   },
   timerValue: {
     fontFamily: "var(--font-display)",
-    fontSize: "48px",
-    color: "#1A1916",
-    fontVariantNumeric: "tabular-nums",
+    fontSize: "54px",
+    color: "var(--text-primary)",
   },
   guessCard: {
-    background: "var(--bg-surface)",
-    border: "1.5px solid var(--border-subtle)",
-    borderRadius: "var(--radius-xl)",
     padding: "40px",
     maxWidth: "480px",
     width: "100%",
-    boxShadow: "var(--shadow-elevated)",
     textAlign: "center",
   },
   questionText: {
     fontFamily: "var(--font-heading)",
-    fontWeight: 600,
-    fontSize: "var(--text-xl)",
+    fontWeight: 700,
+    fontSize: "20px",
     color: "var(--text-primary)",
-    marginBottom: "var(--space-6)",
+    marginBottom: "24px",
   },
   guessControls: {
     display: "flex",
     alignItems: "center",
     justifyContent: "center",
-    gap: "var(--space-6)",
-    marginBottom: "var(--space-4)",
-    minWidth: "320px",
-  },
-  controlBtn: {
-    width: "44px",
-    height: "44px",
-    borderRadius: "var(--radius-md)",
-    border: "1.5px solid var(--border-subtle)",
-    background: "transparent",
-    color: "var(--text-secondary)",
-    display: "flex",
-    alignItems: "center",
-    justifyContent: "center",
-    cursor: "pointer",
+    gap: "24px",
+    marginBottom: "20px",
   },
   guessDisplay: {
     display: "flex",
@@ -604,7 +509,7 @@ const styles: Record<string, React.CSSProperties> = {
   },
   guessInput: {
     width: "130px",
-    padding: "12px 16px",
+    padding: "10px 16px",
     border: "2px solid var(--border-medium)",
     borderRadius: "var(--radius-md)",
     fontSize: "28px",
@@ -615,48 +520,31 @@ const styles: Record<string, React.CSSProperties> = {
   },
   guessLabel: {
     fontFamily: "var(--font-body)",
-    fontSize: "var(--text-sm)",
+    fontSize: "13px",
     color: "var(--text-secondary)",
   },
   sliderContainer: {
-    marginBottom: "var(--space-6)",
+    marginBottom: "24px",
   },
   slider: {
     width: "100%",
-    height: "8px",
-    borderRadius: "var(--radius-full)",
-    appearance: "none",
-    background: "var(--border-medium)",
-    outline: "none",
   },
   sliderLabels: {
     display: "flex",
     justifyContent: "space-between",
-    marginTop: "var(--space-2)",
+    marginTop: "8px",
     fontFamily: "var(--font-body)",
-    fontSize: "var(--text-xs)",
+    fontSize: "12px",
     color: "var(--text-tertiary)",
   },
-  submitBtn: {
-    padding: "14px 40px",
-    background: "var(--accent-flowers)",
-    color: "#fff",
-    border: "none",
-    borderRadius: "var(--radius-md)",
-    fontFamily: "var(--font-body)",
-    fontWeight: 600,
-    fontSize: "16px",
-    cursor: "pointer",
-  },
   resultCard: {
-    background: "var(--bg-surface)",
-    border: "1.5px solid var(--border-subtle)",
-    borderRadius: "var(--radius-xl)",
     padding: "48px",
-    maxWidth: "420px",
+    maxWidth: "440px",
     width: "100%",
-    boxShadow: "var(--shadow-elevated)",
     textAlign: "center",
+    display: "flex",
+    flexDirection: "column",
+    alignItems: "center",
   },
   resultScore: {
     display: "flex",
@@ -665,34 +553,23 @@ const styles: Record<string, React.CSSProperties> = {
   },
   resultLabel: {
     fontFamily: "var(--font-body)",
-    fontSize: "var(--text-sm)",
+    fontSize: "14px",
     color: "var(--text-secondary)",
-    marginTop: "var(--space-1)",
+    marginTop: "4px",
   },
   resultDetails: {
-    marginTop: "var(--space-6)",
+    marginTop: "24px",
     fontFamily: "var(--font-body)",
-    fontSize: "var(--text-base)",
+    fontSize: "16px",
     color: "var(--text-secondary)",
   },
   totalScore: {
-    marginTop: "var(--space-6)",
-    padding: "var(--space-3)",
-    background: "var(--bg-overlay)",
+    marginTop: "20px",
+    padding: "12px 24px",
+    background: "var(--bg-surface)",
     borderRadius: "var(--radius-md)",
+    border: "1px solid var(--border-subtle)",
     fontFamily: "var(--font-body)",
-    fontSize: "var(--text-base)",
-  },
-  nextBtn: {
-    marginTop: "var(--space-6)",
-    padding: "14px 40px",
-    background: "var(--accent-flowers)",
-    color: "#fff",
-    border: "none",
-    borderRadius: "var(--radius-md)",
-    fontFamily: "var(--font-body)",
-    fontWeight: 600,
     fontSize: "16px",
-    cursor: "pointer",
   },
 };

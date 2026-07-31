@@ -1,0 +1,19 @@
+- generic [active] [ref=e1]:
+  - generic [ref=e2]:
+    - banner [ref=e3]:
+      - button "back" [ref=e4] [cursor=pointer]:
+        - img [ref=e5]
+      - generic [ref=e7]: Раунд 1/5
+      - generic [ref=e72]: 0 очков
+    - main [ref=e8]:
+      - paragraph [ref=e73]: Найди отличающийся квадрат
+      - generic [ref=e77]: 4.0c
+      - generic [ref=e78]:
+        - button "квадрат 1" [ref=e79] [cursor=pointer]
+        - button "квадрат 2" [ref=e80] [cursor=pointer]
+        - button "квадрат 3" [ref=e81] [cursor=pointer]
+        - button "квадрат 4" [ref=e82] [cursor=pointer]
+      - paragraph [ref=e83]: нажми на отличающийся квадрат
+  - button "Open Next.js Dev Tools" [ref=e67] [cursor=pointer]:
+    - img [ref=e68]
+  - alert [ref=e71]

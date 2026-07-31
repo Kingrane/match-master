@@ -1,0 +1,73 @@
+- generic [active] [ref=e1]:
+  - generic [ref=e2]:
+    - banner [ref=e3]:
+      - link "glazik" [ref=e4] [cursor=pointer]:
+        - /url: /
+      - navigation [ref=e5]:
+        - link "Цветочки" [ref=e6] [cursor=pointer]:
+          - /url: /game/flowers
+        - link "Светофор F1" [ref=e7] [cursor=pointer]:
+          - /url: /game/f1
+        - link "Угадай цвет" [ref=e8] [cursor=pointer]:
+          - /url: /game/color
+        - link "Угадай угол" [ref=e9] [cursor=pointer]:
+          - /url: /game/angle
+        - link "Найди отличие" [ref=e10] [cursor=pointer]:
+          - /url: /game/spot
+      - generic [ref=e11]:
+        - button "Выключить звук" [ref=e12] [cursor=pointer]:
+          - img [ref=e13]
+        - link "Профиль" [ref=e17] [cursor=pointer]:
+          - /url: /profile
+          - img [ref=e18]
+    - main [ref=e21]:
+      - generic [ref=e22]:
+        - generic [ref=e23]: тренируй восприятие :D
+        - heading "мини-игры для глаза и реакции" [level=1] [ref=e24]
+        - paragraph [ref=e25]: 5 раундов · очки · личный рекорд
+      - generic [ref=e26]:
+        - link "Цветочки Угадай количество цветков на экране счёт" [ref=e27] [cursor=pointer]:
+          - /url: /game/flowers
+          - img [ref=e29]
+          - heading "Цветочки" [level=3] [ref=e36]
+          - paragraph [ref=e37]: Угадай количество цветков на экране
+          - generic [ref=e38]: счёт
+        - link "Светофор F1 Проверь реакцию на красный свет реакция" [ref=e39] [cursor=pointer]:
+          - /url: /game/f1
+          - img [ref=e41]
+          - heading "Светофор F1" [level=3] [ref=e43]
+          - paragraph [ref=e44]: Проверь реакцию на красный свет
+          - generic [ref=e45]: реакция
+        - link "Угадай цвет Воспроизведи показанный цвет память" [ref=e46] [cursor=pointer]:
+          - /url: /game/color
+          - img [ref=e48]
+          - heading "Угадай цвет" [level=3] [ref=e54]
+          - paragraph [ref=e55]: Воспроизведи показанный цвет
+          - generic [ref=e56]: память
+        - link "Угадай угол Воспроизведи угол по памяти угол" [ref=e57] [cursor=pointer]:
+          - /url: /game/angle
+          - img [ref=e59]
+          - heading "Угадай угол" [level=3] [ref=e61]
+          - paragraph [ref=e62]: Воспроизведи угол по памяти
+          - generic [ref=e63]: угол
+        - link "Найди отличие Найди квадрат, чуть отличающийся от других внимание" [ref=e64] [cursor=pointer]:
+          - /url: /game/spot
+          - img [ref=e66]
+          - heading "Найди отличие" [level=3] [ref=e73]
+          - paragraph [ref=e74]: Найди квадрат, чуть отличающийся от других
+          - generic [ref=e75]: внимание
+    - contentinfo [ref=e76]:
+      - link "glazik" [ref=e77] [cursor=pointer]:
+        - /url: "#"
+      - generic [ref=e78]: ·
+      - link "о сайте" [ref=e79] [cursor=pointer]:
+        - /url: "#"
+      - generic [ref=e80]: ·
+      - link "конфиденц." [ref=e81] [cursor=pointer]:
+        - /url: "#"
+      - generic [ref=e82]: ·
+      - link "github" [ref=e83] [cursor=pointer]:
+        - /url: https://github.com
+  - button "Open Next.js Dev Tools" [ref=e89] [cursor=pointer]:
+    - img [ref=e90]
+  - alert [ref=e93]
